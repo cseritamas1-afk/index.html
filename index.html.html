@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>PRO Száloptimalizáló</title>
+
+<style>
+
+body{
+    background:#000;
+    color:#fff;
+    font-family:Arial;
+    padding:20px;
+}
+
+.container{
+    max-width:1200px;
+    margin:auto;
+    background:#111;
+    border:1px solid #fff;
+    padding:20px;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:30px;
+}
+
+input{
+    width:100%;
+    padding:12px;
+    margin-bottom:10px;
+    background:#000;
+    color:#fff;
+    border:1px solid #fff;
+    font-size:18px;
+    box-sizing:border-box;
+}
+
+button{
+    width:100%;
+    padding:15px;
+    margin-top:10px;
+    background:#111;
+    color:#fff;
+    border:1px solid #fff;
+    cursor:pointer;
+    font-size:18px;
+}
+
+button:hover{
+    background:#222;
+}
+
+.piece{
+    border:1px solid #fff;
+    padding:15px;
+    margin-bottom:15px;
+}
+
+.result{
+    margin-top:30px;
+    border:1px solid #fff;
+    padding:20px;
+}
+
+.pattern{
+    font-size:30px;
+    padding:15px;
+    border-bottom:1px solid #333;
+    text-align:center;
+}
+
+.total{
+    font-size:55px;
+    text-align:center;
+    margin-bottom:40px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>PRO Száloptimalizáló</h1>
+
+<label>Szál hossza (mm)</label>
+
+<input
+type="number"
+id="stockLength"
+value="6000">
+
+<label>Vágási veszteség (mm)</label>
+
+<input
+type="number"
+id="cutLoss"
+value="5">
+
+<div id="pieces"></div>
+
+<button onclick="addPiece()">
++ Új méret
+</button>
+
+<button onclick="optimize()">
+Optimalizálás
+</button>
+
+<div
+class="result"
+id="result">
+</div>
+
+</div>
+
+<script>
+
+let pieceId = 0;
+
+function addPiece(){
+
+    pieceId++;
+
+    const div =
+    document.createElement("div");
+
+    div.className = "piece";
+
+    div.innerHTML = `
+
+    <h3>Darab ${pieceId}</h3>
+
+    <label>Hossz (mm)</label>
+
+    <input
+    type="number"
+    id="length${pieceId}">
+
+    <label>Darabszám</label>
+
+    <input
+    type="number"
+    id="count${pieceId}">
+
+    `;
+
+    document
+    .getElementById("pieces")
+    .appendChild(div);
+}
+
+for(let i=0;i<4;i++){
+
+    addPiece();
+}
+
+function optimize(){
+
+    const stockLength =
+    parseFloat(
+    document
+    .getElementById("stockLength")
+    .value);
+
+    const cutLoss =
+    parseFloat(
+    document
+    .getElementById("cutLoss")
+    .value);
+
+    let pieces = [];
+
+    for(let i=1;i<=pieceId;i++){
+
+        const length =
+        parseFloat(
+        document
+        .getElementById(`length${i}`)
+        ?.value);
+
+        const count =
+        parseInt(
+        document
+        .getElementById(`count${i}`)
+        ?.value);
+
+        if(length && count){
+
+            for(let j=0;j<count;j++){
+
+                pieces.push(
+                length + cutLoss
+                );
+            }
+        }
+    }
+
+    if(pieces.length===0){
+
+        alert("Nincs darab!");
+
+        return;
+    }
+
+    // Nagyobb előre
+
+    pieces.sort((a,b)=>b-a);
+
+    let stocks = [];
+
+    while(pieces.length){
+
+        let stock = [];
+
+        let remaining =
+        stockLength;
+
+        // Best Fit keresés
+
+        for(let i=0;i<pieces.length;i++){
+
+            if(
+            pieces[i]
+            <= remaining
+            ){
+
+                stock.push(
+                pieces[i]
+                );
+
+                remaining -=
+                pieces[i];
+
+                pieces.splice(i,1);
+
+                i--;
+            }
+        }
+
+        // Javító kör
+
+        let improved = true;
+
+        while(improved){
+
+            improved = false;
+
+            for(
+            let i=0;
+            i<pieces.length;
+            i++
+            ){
+
+                let currentUsed =
+                stock.reduce(
+                (a,b)=>a+b,0
+                );
+
+                let free =
+                stockLength -
+                currentUsed;
+
+                if(
+                pieces[i]
+                <= free
+                ){
+
+                    stock.push(
+                    pieces[i]
+                    );
+
+                    pieces.splice(i,1);
+
+                    improved = true;
+
+                    break;
+                }
+            }
+        }
+
+        stocks.push(stock);
+    }
+
+    showResults(
+    stocks,
+    cutLoss
+    );
+}
+
+function showResults(
+stocks,
+cutLoss
+){
+
+    let grouped = {};
+
+    stocks.forEach(stock=>{
+
+        let pattern =
+        stock
+        .map(
+        p=>p-cutLoss
+        )
+        .sort((a,b)=>b-a)
+        .join(" + ");
+
+        if(grouped[pattern]){
+
+            grouped[pattern]++;
+
+        }else{
+
+            grouped[pattern] = 1;
+        }
+    });
+
+    let html = `
+
+    <div class="total">
+
+    ÖSSZES SZÁL:
+    ${stocks.length}
+
+    </div>
+
+    `;
+
+    for(let pattern in grouped){
+
+        html += `
+
+        <div class="pattern">
+
+        ${pattern}
+
+        ⇒
+
+        ${grouped[pattern]} db
+
+        </div>
+
+        `;
+    }
+
+    document
+    .getElementById("result")
+    .innerHTML = html;
+}
+
+</script>
+
+</body>
+
+</html>
